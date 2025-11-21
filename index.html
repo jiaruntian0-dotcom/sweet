@@ -1,0 +1,605 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>为惩罚Дима而战 | v35.0 Fixed</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700;900&family=Roboto:wght@400;500;700&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root { --bg-core: #0f172a; --card-bg: #1e293b; --glass-border: rgba(255, 255, 255, 0.08); --primary: #a855f7; }
+        body { font-family: 'Outfit', sans-serif; background: var(--bg-core); color: #f8fafc; min-height: 100vh; overscroll-behavior: none; }
+        
+        /* 🟢 俄语专用字体优化：解决重音符号粘连 */
+        .ru-font { font-family: 'Roboto', sans-serif; letter-spacing: 0.02em; }
+        .cn-font { font-family: 'Noto Serif SC', serif; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .glass-panel { 
+            background: rgba(30, 41, 59, 0.7); 
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border); 
+            box-shadow: 0 4px 20px -5px rgba(0, 0, 0, 0.3);
+        }
+        
+        /* 3D Card Logic */
+        .card-container { perspective: 1500px; position: relative; }
+        .card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); transform-style: preserve-3d; }
+        .card-inner.flipped { transform: rotateY(180deg); }
+        .card-face { position: absolute; top: 0; left: 0; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 1rem; overflow: hidden; }
+        
+        .card-front { background: rgba(15, 23, 42, 0.98); border: 1px solid #a855f7; box-shadow: 0 0 40px rgba(168, 85, 247, 0.15); }
+        .card-back { transform: rotateY(180deg); background: #1e293b; }
+
+        /* Highlighters with Importance */
+        .hl-1 { color: #FF6347 !important; font-weight: 700; }
+        .hl-2 { color: #00BFFF !important; font-weight: 700; }
+        .hl-3 { color: #FFD700 !important; font-weight: 700; }
+        .hl-4 { color: #32CD32 !important; font-weight: 700; }
+        .hl-5 { color: #DA70D6 !important; font-weight: 700; }     
+
+        .list-item { padding: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.05); transition: all 0.2s; display: flex; align-items: center; gap: 1rem; }
+        .list-item:active { background: rgba(255,255,255,0.05); }
+        .list-item.selected { background: rgba(168, 85, 247, 0.15); border-left: 4px solid #a855f7; }
+
+        .custom-checkbox { appearance: none; width: 20px; height: 20px; border: 2px solid #64748b; border-radius: 6px; display: grid; place-content: center; transition: 0.2s; cursor: pointer; }
+        .custom-checkbox::before { content: ""; width: 10px; height: 10px; transform: scale(0); transition: 0.2s; box-shadow: inset 1em 1em white; transform-origin: center; clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); }
+        .custom-checkbox:checked { background-color: #a855f7; border-color: #a855f7; }
+        .custom-checkbox:checked::before { transform: scale(1); }
+
+        .play-icon-btn { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); display: flex; align-items: center; justify-content: center; color: #94a3b8; transition: all 0.2s; cursor: pointer; flex-shrink: 0; }
+        .play-icon-btn:hover { background: rgba(59, 130, 246, 0.2); border-color: #3b82f6; color: #60a5fa; transform: scale(1.05); }
+        .play-icon-btn:active { transform: scale(0.95); }
+
+        .game-card { transition: all 0.2s; cursor: pointer; user-select: none; border: 1px solid rgba(255,255,255,0.1); }
+        .game-card.selected { border-color: #a855f7; background: rgba(168, 85, 247, 0.2); transform: scale(1.05); }
+        .game-card.matched { opacity: 0; transform: scale(0); pointer-events: none; }
+        .game-card.error { animation: shake 0.4s; border-color: #ef4444; }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+
+        .mode-pill { padding: 0.5rem 1rem; font-size: 0.8rem; border-radius: 20px; background: rgba(255,255,255,0.05); color: #94a3b8; cursor: pointer; transition: 0.3s; font-weight: 700; border: 1px solid transparent; }
+        .mode-pill.active { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border-color: #a855f7; }
+        
+        .hint-btn { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #fbbf24; background: rgba(251, 191, 36, 0.1); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer; transition: 0.2s; border: 1px solid rgba(251, 191, 36, 0.3); z-index: 20; }
+        .hint-btn:active { transform: translateY(-50%) scale(0.9); }
+        .result-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 1.2rem; z-index: 20; }
+        
+        /* 过渡动画 */
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+    </style>
+</head>
+<body>
+
+<div id="app" class="h-screen flex flex-col max-w-2xl mx-auto bg-[#0f172a] relative overflow-hidden shadow-2xl">
+
+    <!-- 顶部导航 -->
+    <header class="flex justify-between items-center p-5 shrink-0 border-b border-slate-800/80 bg-[#0f172a] z-20">
+        <div class="flex items-center gap-4 cursor-pointer" @click="goHome">
+            <div class="w-10 h-10 rounded-xl bg-purple-900/40 flex items-center justify-center border border-purple-500/40">
+                <i class="fas fa-gavel text-purple-400 text-lg"></i>
+            </div>
+            <div>
+                <h1 class="font-black text-xl tracking-wide text-white">为惩罚Дима而战</h1>
+                <div class="text-sm text-purple-400 font-bold tracking-widest mt-0.5">(ง •_•)ง (ง •_•)ง</div>
+            </div>
+        </div>
+        <div class="flex gap-3">
+            <button v-if="mode !== 'dashboard'" @click="goHome" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition text-slate-300"><i class="fas fa-home text-lg"></i></button>
+            <button v-if="mode === 'dashboard'" @click="showImportModal = true" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition text-purple-400"><i class="fas fa-plus text-lg"></i></button>
+        </div>
+    </header>
+
+    <!-- 主内容 -->
+    <main class="flex-grow relative overflow-hidden">
+        <transition name="fade" mode="out-in">
+            
+            <!-- 🟢 仪表盘 -->
+            <div v-if="mode === 'dashboard'" class="h-full p-6 flex flex-col gap-5 overflow-y-auto no-scrollbar">
+                
+                <!-- 空状态提示 -->
+                <div v-if="counts.total === 0" class="glass-panel rounded-2xl p-8 text-center flex flex-col items-center justify-center border border-slate-700 border-dashed min-h-[200px]">
+                    <div class="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center mb-4"><i class="fas fa-box-open text-3xl text-slate-500"></i></div>
+                    <h2 class="text-xl font-bold text-white mb-2">数据库为空</h2>
+                    <p class="text-sm text-slate-400 mb-6">还没有任何情报。请点击下方按钮或右上角的 + 号导入数据。</p>
+                    <button @click="showImportModal = true" class="px-6 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold shadow-lg">立即导入数据</button>
+                </div>
+
+                <template v-else>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div @click="startSession('new')" class="glass-panel rounded-3xl p-6 flex flex-col items-center justify-center cursor-pointer border-t-4 border-blue-500 hover:bg-blue-900/20 transition aspect-square">
+                            <div class="w-14 h-14 rounded-2xl bg-blue-900/30 flex items-center justify-center text-blue-400 mb-3"><i class="fas fa-graduation-cap text-3xl"></i></div>
+                            <div class="text-slate-300 font-black text-sm uppercase tracking-wider">新兵训练</div>
+                            <div class="flex items-end gap-2 mt-2">
+                                <span v-if="counts.new > 0" class="text-5xl font-black text-white">{{ counts.new }}</span>
+                                <span v-else class="text-4xl text-emerald-500"><i class="fas fa-check"></i></span>
+                            </div>
+                        </div>
+
+                        <div @click="startSession('review')" class="glass-panel rounded-3xl p-6 flex flex-col items-center justify-center cursor-pointer border-t-4 border-purple-500 hover:bg-purple-900/20 transition aspect-square">
+                            <div class="w-14 h-14 rounded-2xl bg-purple-900/30 flex items-center justify-center text-purple-400 mb-3"><i class="fas fa-sync-alt text-3xl"></i></div>
+                            <div class="text-slate-300 font-black text-sm uppercase tracking-wider">战术复习</div>
+                            <div class="flex items-end gap-2 mt-2">
+                                <span v-if="counts.review > 0" class="text-5xl font-black text-white">{{ counts.review }}</span>
+                                <span v-else class="text-4xl text-emerald-500"><i class="fas fa-medal"></i></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="glass-panel rounded-2xl p-5 flex flex-col items-center justify-center cursor-pointer hover:bg-slate-800 transition border border-slate-700 text-center gap-2" @click="startGame">
+                            <div class="w-10 h-10 rounded-xl bg-cyan-900/30 flex items-center justify-center text-cyan-400"><i class="fas fa-gamepad text-lg"></i></div>
+                            <div><div class="font-black text-sm text-cyan-400">消消乐</div><div class="text-[10px] text-slate-500 font-bold">Relax & Match</div></div>
+                        </div>
+                        
+                        <div class="glass-panel rounded-2xl p-5 flex flex-col items-center justify-center cursor-pointer hover:bg-slate-800 transition border border-slate-700 text-center gap-2" @click="startSpelling">
+                            <div class="w-10 h-10 rounded-xl bg-pink-900/30 flex items-center justify-center text-pink-400"><i class="fas fa-keyboard text-lg"></i></div>
+                            <div><div class="font-black text-sm text-pink-400">拼写特训</div><div class="text-[10px] text-slate-500 font-bold">Spelling Drill</div></div>
+                        </div>
+                    </div>
+                    
+                    <div class="glass-panel p-5 rounded-2xl mt-2 flex-grow">
+                        <h3 class="text-xs font-bold text-slate-400 mb-4 uppercase tracking-widest border-b border-slate-700 pb-2">记忆库状态</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between items-end mb-1"><span class="text-xs text-emerald-400 font-bold">大师</span><span class="text-xs text-slate-500">{{ counts.mastered }}</span></div>
+                                <div class="w-full bg-slate-900 rounded-full h-2"><div class="bg-emerald-500 h-full rounded-full transition-all duration-1000" :style="{ width: getPercent(counts.mastered) + '%' }"></div></div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-end mb-1"><span class="text-xs text-blue-400 font-bold">学习中</span><span class="text-xs text-slate-500">{{ counts.learning }}</span></div>
+                                <div class="w-full bg-slate-900 rounded-full h-2"><div class="bg-blue-500 h-full rounded-full transition-all duration-1000" :style="{ width: getPercent(counts.learning) + '%' }"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                <div class="grid grid-cols-2 gap-4 mt-auto mb-4">
+                    <button @click="openVocabList" class="glass-panel p-4 rounded-2xl text-base font-black text-slate-300 hover:bg-slate-700 border border-slate-700 flex items-center justify-center gap-2"><i class="fas fa-list-ul"></i> 单词列表</button>
+                    <button @click="loadDemoData" class="glass-panel p-4 rounded-2xl text-base font-black text-slate-300 hover:bg-slate-700 border border-slate-700 flex items-center justify-center gap-2"><i class="fas fa-file-import"></i> 导入演示</button>
+                </div>
+
+                <button @click="clearData" class="w-full py-4 rounded-2xl border border-red-900/30 bg-red-900/10 text-red-500/80 font-bold hover:bg-red-900/30 hover:text-red-400 transition flex items-center justify-center gap-2">
+                    <i class="fas fa-trash-alt"></i> 销毁所有数据
+                </button>
+            </div>
+
+            <!-- 🟢 单词表 -->
+            <div v-else-if="mode === 'vocabList'" class="h-full flex flex-col bg-[#0f172a] relative">
+                <div class="p-5 border-b border-slate-800 bg-[#0f172a] sticky top-0 z-10">
+                    <div class="relative mb-4">
+                        <i class="fas fa-search absolute left-4 top-4 text-slate-500"></i>
+                        <input v-model="searchTerm" placeholder="搜索..." class="w-full bg-slate-900 text-white font-bold p-4 pl-12 rounded-2xl border border-slate-700 focus:border-purple-500 outline-none text-lg">
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <span class="text-sm text-slate-400 font-bold">已选: <b class="text-purple-400 text-lg">{{ selectedWordIds.length }}</b></span>
+                            <button v-if="selectedWordIds.length > 0" @click="selectedWordIds = []" class="text-xs px-3 py-1 bg-slate-800 rounded-lg text-slate-400 hover:text-white font-bold">清空</button>
+                        </div>
+                        <button @click="selectBatch(10)" class="text-sm font-black text-purple-300 bg-purple-900/20 border border-purple-500/30 px-4 py-2 rounded-xl active:scale-95 transition">+ 随机10个</button>
+                    </div>
+                </div>
+
+                <div class="flex-grow overflow-y-auto pb-32 no-scrollbar">
+                    <div v-if="filteredList.length === 0" class="text-center text-slate-600 mt-10 text-lg font-bold">暂无数据</div>
+                    
+                    <div v-for="word in filteredList" :key="word.id" class="list-item" :class="{'selected': selectedWordIds.includes(word.id)}">
+                        <div @click="toggleSelect(word.id)" class="shrink-0"><div class="custom-checkbox" :class="{'checked': selectedWordIds.includes(word.id)}"><div class="w-full h-full flex items-center justify-center" v-if="selectedWordIds.includes(word.id)"><div class="w-2.5 h-2.5 bg-purple-500 rounded-sm"></div></div></div></div>
+                        <div class="flex-grow cursor-pointer overflow-hidden" @click="openDetail(word)">
+                            <div class="flex justify-between items-baseline mb-1"><span class="font-black text-xl text-slate-100 truncate">{{ word.cn }}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-500">Lv.{{ word.interval }}</span></div>
+                            <div class="text-sm text-slate-400 font-bold flex gap-4 truncate"><span class="text-blue-300">{{ word.en }}</span><span class="text-red-300 ru-font">{{ word.ru }}</span></div>
+                        </div>
+                        <button @click.stop="speak(word.en, 'en-US')" class="play-icon-btn w-8 h-8 rounded-full"><i class="fas fa-volume-high text-xs"></i></button>
+                        <button @click.stop="deleteWord(word.id)" class="text-slate-600 hover:text-red-500 px-2"><i class="fas fa-times text-lg"></i></button>
+                    </div>
+                </div>
+
+                <div v-if="selectedWordIds.length > 0" class="absolute bottom-8 left-0 w-full px-6 z-30">
+                    <button @click="startSelectedSession" class="w-full py-5 bg-purple-600 hover:bg-purple-500 text-white font-black text-lg rounded-2xl shadow-2xl shadow-purple-900/50 flex items-center justify-center gap-2 transition transform active:scale-95"><i class="fas fa-rocket"></i> 启动专项训练 ({{ selectedWordIds.length }})</button>
+                </div>
+            </div>
+
+            <!-- 🟢 学习/详情模式 -->
+            <div v-else-if="mode === 'study' || mode === 'wordDetail'" class="h-full flex flex-col p-4">
+                <div class="flex justify-between text-xs text-slate-500 px-2 mb-2 uppercase tracking-widest font-bold">
+                    <span>{{ mode === 'study' ? getSessionTitle() : 'DETAIL VIEW' }}</span>
+                    <span v-if="mode === 'study'">{{ currentSessionIndex + 1 }} / {{ sessionQueue.length }}</span>
+                </div>
+                
+                <div class="card-container w-full flex-grow cursor-pointer mb-20" @click="mode === 'study' ? flipCard() : null">
+                    <div class="card-inner" :class="{ 'flipped': isFlipped || mode === 'wordDetail' }">
+                        
+                        <!-- 正面 -->
+                        <div class="card-face card-front flex flex-col items-center justify-center p-6">
+                            <h1 class="text-7xl md:text-8xl font-black text-white cn-font text-center leading-tight drop-shadow-2xl">{{ currentWord.cn }}</h1>
+                            <div v-if="mode === 'study'" class="absolute bottom-10 text-purple-400 font-bold text-sm animate-pulse flex items-center gap-2 px-4 py-2 rounded-full bg-purple-900/20 border border-purple-500/30"><i class="fas fa-fingerprint"></i> 点击揭晓</div>
+                        </div>
+
+                        <!-- 背面 -->
+                        <div class="card-face card-back glass-panel flex flex-col border-t-4 border-slate-600 relative bg-[#1e293b]">
+                            <div class="flex-grow overflow-y-auto p-6 space-y-6 no-scrollbar pb-32" @click.stop>
+                                <div class="text-center border-b border-slate-700/50 pb-4" v-if="mode === 'wordDetail'"><h2 class="text-4xl font-black text-white cn-font">{{ currentWord.cn }}</h2></div>
+
+                                <!-- 英语 -->
+                                <div class="p-5 rounded-2xl border-2 border-blue-500/40 w-full bg-slate-900/30">
+                                    <div class="flex justify-between items-center mb-3">
+                                        <span class="text-xs font-black text-blue-400 tracking-[0.2em]">ENGLISH</span>
+                                        <button @click.stop="speak(currentWord.en, 'en-US')" class="play-icon-btn"><i class="fas fa-volume-high text-xl"></i></button>
+                                    </div>
+                                    <h2 class="text-5xl font-black text-white mb-4 leading-none tracking-tight">{{ currentWord.en }}</h2>
+                                    <div class="pl-4 border-l-4 border-blue-500/30 space-y-3" @click.stop>
+                                        <div class="flex gap-3 items-start">
+                                            <p class="text-2xl text-slate-400 font-bold italic leading-relaxed flex-1" v-html="formatText(currentWord.en_sentence)"></p>
+                                            <button @click.stop="speak(currentWord.en_sentence, 'en-US')" class="play-icon-btn w-10 h-10 shrink-0"><i class="fas fa-play text-sm"></i></button>
+                                        </div>
+                                        <p class="text-base text-slate-500 cn-font font-bold" v-html="formatText(currentWord.en_sentence_cn)"></p>
+                                    </div>
+                                </div>
+
+                                <!-- 俄语 (🟢 修复：应用 ru-font 和 font-bold) -->
+<div class="p-5 rounded-2xl border-2 border-blue-500/40 w-full bg-slate-900/30">
+    <div class="flex justify-between items-center mb-3">
+        <span class="text-xs font-black text-blue-400 tracking-[0.2em]">РУССКИЙ</span>
+        <button @click.stop="speak(currentWord.ru, 'ru-RU')" class="play-icon-btn"><i class="fas fa-volume-high text-xl"></i></button>
+    </div>
+    <h2 class="text-5xl font-bold text-white mb-4 leading-none tracking-tight break-words ru-font">{{ currentWord.ru }}</h2>
+    <div class="pl-4 border-l-4 border-blue-500/30 space-y-3" @click.stop>
+        <div class="flex gap-3 items-start">
+            <p class="text-2xl text-slate-400 font-medium italic leading-relaxed flex-1 ru-font" v-html="formatText(currentWord.ru_sentence)"></p>
+            <button @click.stop="speak(currentWord.ru_sentence, 'ru-RU')" class="play-icon-btn w-10 h-10 shrink-0"><i class="fas fa-play text-sm"></i></button>
+        </div>
+        <p class="text-base text-slate-500 cn-font font-bold" v-html="formatText(currentWord.ru_sentence_cn)"></p>
+    </div>
+</div>
+
+<button v-if="mode === 'wordDetail'" @click="deleteWord(currentWord.id)" class="w-full py-4 border-2 border-blue-900/30 text-blue-500 font-bold rounded-xl hover:bg-blue-900/10 transition">删除此单词</button>
+</div>
+
+<div class="absolute bottom-0 left-0 w-full p-5 bg-[#1e293b]/95 border-t border-slate-700/50 z-30">
+    <div v-if="mode === 'study' && sessionType !== 'selected'" class="flex gap-3">
+        <button @click.stop="grade(1)" class="flex-1 py-4 rounded-xl bg-red-500/10 text-red-400 font-black text-base border border-red-500/30 active:scale-95 transition">忘记</button>
+        <button @click.stop="grade(3)" class="flex-1 py-4 rounded-xl bg-blue-500/10 text-blue-400 font-black text-base border border-blue-500/30 active:scale-95 transition">模糊</button>
+        <button @click.stop="grade(5)" class="flex-1 py-4 rounded-xl bg-emerald-500/10 text-emerald-400 font-black text-base border border-emerald-500/30 active:scale-95 transition">拿下</button>
+    </div>
+    <div v-else class="grid grid-cols-2 gap-4">
+        <button @click.stop="prev()" class="py-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-black text-base transition"><i class="fas fa-arrow-left mr-2"></i> 上一个</button>
+        <button @click.stop="next()" class="py-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-base transition">下一个 <i class="fas fa-arrow-right ml-2"></i></button>
+    </div>
+</div>
+</div>
+</div>
+</div>
+<button v-if="mode === 'wordDetail'" @click="openVocabList" class="fixed bottom-8 right-8 w-14 h-14 bg-slate-700 rounded-full shadow-2xl flex items-center justify-center text-white hover:bg-slate-600 z-40 border border-slate-500"><i class="fas fa-times text-xl"></i></button>
+</div>
+            
+            <!-- 🟢 游戏模式：消消乐 -->
+             <div v-else-if="mode === 'game'" class="h-full flex flex-col p-4 relative">
+                <div class="text-center mb-4"><h2 class="text-cyan-400 font-black text-2xl uppercase tracking-widest">MATCH TARGETS</h2></div>
+                <div class="grid grid-cols-3 gap-3 flex-grow content-center">
+                    <div v-for="(card, index) in gameCards" :key="index" @click="handleGameCardClick(card, index)" class="game-card glass-panel aspect-[4/3] flex flex-col items-center justify-center rounded-xl relative" :class="{ 'selected': selectedGameCardIndex === index, 'matched': card.matched, 'error': errorGameCardIndex === index }">
+                        <div class="absolute top-1 right-2 text-[10px] font-bold opacity-50" :class="card.lang === 'en' ? 'text-blue-400' : 'text-red-400'">{{ card.lang === 'en' ? 'EN' : 'RU' }}</div>
+                        <div class="text-center px-1 text-base md:text-lg break-words" :class="[card.lang === 'en' ? 'text-blue-100 font-black' : 'text-red-100 font-bold ru-font']">{{ card.text }}</div>
+                    </div>
+                </div>
+                <button @click="goHome" class="mt-4 w-full py-4 bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold rounded-2xl">退出</button>
+            </div>
+
+            <!-- 🟢 拼写特训模式 -->
+            <div v-else-if="mode === 'spelling'" class="h-full flex flex-col p-4 relative">
+                <!-- 模式切换 -->
+                <div class="flex justify-center gap-4 mb-6">
+                    <div @click="setSpellingMode('en')" class="mode-pill" :class="{'active': spellingMode === 'en'}">检测英语 (EN)</div>
+                    <div @click="setSpellingMode('ru')" class="mode-pill" :class="{'active': spellingMode === 'ru'}">检测俄语 (RU)</div>
+                </div>
+
+                <div class="glass-panel rounded-3xl flex-grow flex flex-col p-6 relative overflow-hidden">
+                    <div class="text-center mt-4 mb-8">
+                        <div class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">SPELLING CHECK</div>
+                        <h2 class="text-4xl font-black text-white cn-font mb-2">{{ spellingCurrent.cn }}</h2>
+                        <div class="text-xl font-bold opacity-80 ru-font" :class="spellingMode === 'en' ? 'text-red-400' : 'text-blue-400'">
+                            {{ spellingMode === 'en' ? spellingCurrent.ru : spellingCurrent.en }}
+                        </div>
+                    </div>
+
+                    <!-- 输入区域 -->
+                    <div class="w-full relative mb-6">
+                        <div class="flex justify-between mb-2">
+                            <label class="text-xs font-bold uppercase tracking-widest" :class="spellingMode === 'en' ? 'text-blue-400' : 'text-red-400'">
+                                {{ spellingMode === 'en' ? 'Type English' : 'Type Russian' }}
+                            </label>
+                            <div @click="speak(spellingCurrent[spellingMode], spellingMode === 'en' ? 'en-US' : 'ru-RU')" class="cursor-pointer text-slate-400 hover:text-white transition">
+                                <i class="fas fa-volume-high"></i>
+                            </div>
+                        </div>
+                        
+                        <div class="relative">
+                            <input 
+                                v-model="spellingInput" 
+                                :disabled="spellingResult.checked"
+                                class="w-full bg-slate-900/60 border-2 rounded-xl p-4 pr-12 text-lg font-bold text-white outline-none transition-all"
+                                :class="[
+                                    spellingResult.checked 
+                                        ? (spellingResult.correct ? 'border-emerald-500 text-emerald-400' : 'border-red-500 text-red-400') 
+                                        : (spellingMode === 'en' ? 'border-blue-500/30 focus:border-blue-500' : 'border-red-500/30 focus:border-red-500')
+                                ]"
+                                :placeholder="spellingMode === 'en' ? '输入英语...' : '输入俄语...'" 
+                                autocapitalize="off"
+                                autocomplete="off"
+                            >
+                            
+                            <!-- 提示按钮 (灯泡) -->
+                            <div v-if="!spellingResult.checked" @click="provideHint" class="hint-btn">
+                                <i class="fas fa-lightbulb"></i>
+                            </div>
+                            
+                            <i v-if="spellingResult.checked" class="fas result-icon" :class="spellingResult.correct ? 'fa-check text-emerald-500' : 'fa-times text-red-500'"></i>
+                        </div>
+
+                        <div v-if="spellingResult.checked && !spellingResult.correct" class="mt-3 p-3 bg-slate-800/50 rounded-lg border border-slate-700 text-center">
+                            <div class="text-xs text-slate-500 uppercase">Correct Answer</div>
+                            <div class="text-lg font-bold text-white tracking-wide ru-font">{{ spellingCurrent[spellingMode] }}</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-auto">
+                        <button v-if="!spellingResult.checked" @click="checkSpelling" class="w-full py-4 bg-purple-600 hover:bg-purple-500 text-white font-black rounded-xl shadow-lg text-lg transition active:scale-95">Check Answer</button>
+                        <button v-else @click="nextSpelling" class="w-full py-4 bg-slate-700 hover:bg-slate-600 text-white font-black rounded-xl shadow-lg text-lg transition active:scale-95">Next Word <i class="fas fa-arrow-right ml-2"></i></button>
+                    </div>
+                </div>
+                
+                <button @click="goHome" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 border border-slate-700 hover:bg-slate-700 hover:text-white transition"><i class="fas fa-times"></i></button>
+            </div>
+
+        </transition>
+    </main>
+
+    <!-- 导入模态框 -->
+    <div v-if="showImportModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm">
+        <div class="bg-slate-800 w-full max-w-lg rounded-3xl p-8 border border-slate-600 shadow-2xl">
+            <h3 class="text-white font-bold mb-4 text-2xl">导入数据 (JSON)</h3>
+            <textarea v-model="importJsonString" class="w-full h-48 bg-slate-900 text-base text-purple-400 p-4 rounded-2xl mb-6 font-mono border border-slate-700 focus:border-purple-500 outline-none resize-none" placeholder='粘贴 JSON 代码...'></textarea>
+            <div class="flex justify-end gap-4">
+                <button @click="showImportModal = false" class="px-6 py-3 text-slate-400 hover:text-white font-bold text-lg">取消</button>
+                <button @click="processImport" class="px-8 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold shadow-lg text-lg">确认导入</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const { createApp, ref, computed, onMounted, watch } = Vue
+
+    createApp({
+        setup() {
+            try {
+                const allWords = ref([])
+                const mode = ref('dashboard')
+                const showImportModal = ref(false)
+                const importJsonString = ref('')
+                const searchTerm = ref('')
+                
+                const sessionQueue = ref([])
+                const currentSessionIndex = ref(0) 
+                const sessionType = ref('new') 
+                const currentWord = ref({})
+                const isFlipped = ref(false)
+                const selectedWordIds = ref([])
+
+                const gameCards = ref([])
+                const selectedGameCardIndex = ref(null)
+                const errorGameCardIndex = ref(null)
+
+                const spellingCurrent = ref({})
+                const spellingInput = ref('')
+                const spellingMode = ref('en') 
+                const spellingResult = ref({ checked: false, correct: false })
+
+                onMounted(() => {
+                    try {
+                        const saved = localStorage.getItem('fight_dima_v35')
+                        if (saved) allWords.value = JSON.parse(saved)
+                    } catch (e) { localStorage.removeItem('fight_dima_v35') }
+                    mode.value = 'dashboard'
+                })
+
+                watch(allWords, (newVal) => { localStorage.setItem('fight_dima_v35', JSON.stringify(newVal)) }, { deep: true })
+
+                const counts = computed(() => ({
+                    new: allWords.value.filter(w => w.interval === 0).length,
+                    review: allWords.value.filter(w => w.interval > 0 && new Date(w.nextReview).getTime() <= Date.now()).length,
+                    learning: allWords.value.filter(w => w.interval > 0 && w.interval <= 21).length,
+                    mastered: allWords.value.filter(w => w.interval > 21).length,
+                    total: allWords.value.length
+                }))
+
+                const filteredList = computed(() => {
+                    if (!searchTerm.value) return allWords.value
+                    const lower = searchTerm.value.toLowerCase()
+                    return allWords.value.filter(w => (w.cn && w.cn.toLowerCase().includes(lower)) || (w.en && w.en.toLowerCase().includes(lower)) || (w.ru && w.ru.toLowerCase().includes(lower)))
+                })
+
+                const getPercent = (val) => counts.value.total === 0 ? 0 : (val / counts.value.total) * 100
+                const getSessionTitle = () => {
+                    if (sessionType.value === 'new') return '新词训练'
+                    if (sessionType.value === 'review') return '战术复习'
+                    return '专项特训'
+                }
+
+                const goHome = () => { 
+                    if(mode.value === 'study' || mode.value === 'game') { if(!confirm('退出将丢失进度？')) return; } 
+                    mode.value = 'dashboard'; searchTerm.value = ''; selectedWordIds.value = []; isFlipped.value = false; 
+                }
+
+                const openVocabList = () => { mode.value = 'vocabList'; searchTerm.value = '' }
+                const openDetail = (word) => { currentWord.value = JSON.parse(JSON.stringify(word)); mode.value = 'wordDetail' }
+                const toggleSelect = (id) => { if(selectedWordIds.value.includes(id)) selectedWordIds.value = selectedWordIds.value.filter(sid => sid !== id); else selectedWordIds.value.push(id) }
+                const deleteWord = (id) => { if(confirm('确认删除？')) { allWords.value = allWords.value.filter(w => w.id !== id); selectedWordIds.value = selectedWordIds.value.filter(sid => sid !== id); if(mode.value==='wordDetail') mode.value='vocabList' } }
+                const clearData = () => { if(confirm("⚠️ 警告：确定销毁所有数据吗？")) { allWords.value = []; localStorage.removeItem('fight_dima_v35'); alert("数据已销毁") } }
+
+                const selectBatch = (num) => {
+                    let added = 0
+                    for (let word of filteredList.value) {
+                        if(added >= num) break
+                        if(!selectedWordIds.value.includes(word.id)) { selectedWordIds.value.push(word.id); added++ }
+                    }
+                }
+
+                const navDetail = (direction) => {
+                    if (mode.value === 'study') {
+                        let newIdx = currentSessionIndex.value + direction;
+                        if (newIdx >= 0 && newIdx < sessionQueue.value.length) { currentSessionIndex.value = newIdx; loadCurrentCard() } 
+                        else { alert("本轮结束！"); goHome() }
+                    } else {
+                        const idx = filteredList.value.findIndex(w => w.id === currentWord.value.id);
+                        if (idx === -1) return;
+                        let newIdx = idx + direction;
+                        if (newIdx >= 0 && newIdx < filteredList.value.length) { currentWord.value = filteredList.value[newIdx] } 
+                        else { alert("没有更多了") }
+                    }
+                }
+                const next = () => navDetail(1)
+                const prev = () => navDetail(-1)
+                
+                const startSession = (type) => {
+                    sessionType.value = type
+                    let queue = []
+                    if (type === 'new') queue = allWords.value.filter(w => w.interval === 0)
+                    else if (type === 'review') queue = allWords.value.filter(w => w.interval > 0 && new Date(w.nextReview).getTime() <= Date.now()).sort((a, b) => new Date(a.nextReview) - new Date(b.nextReview))
+                    if (queue.length === 0 && type !== 'selected') { alert("暂无任务！"); return; }
+                    sessionQueue.value = JSON.parse(JSON.stringify(queue))
+                    currentSessionIndex.value = 0
+                    mode.value = 'study'; loadCurrentCard()
+                }
+
+                const startSelectedSession = () => {
+                    if(selectedWordIds.value.length === 0) return;
+                    sessionType.value = 'selected'
+                    const queue = allWords.value.filter(w => selectedWordIds.value.includes(w.id))
+                    sessionQueue.value = JSON.parse(JSON.stringify(queue))
+                    currentSessionIndex.value = 0
+                    mode.value = 'study'; loadCurrentCard()
+                }
+
+                const loadCurrentCard = () => { 
+                    if(sessionQueue.value.length > 0 && currentSessionIndex.value < sessionQueue.value.length) {
+                        currentWord.value = sessionQueue.value[currentSessionIndex.value]; isFlipped.value = false 
+                    }
+                }
+                
+                const flipCard = () => { if (!isFlipped.value) { isFlipped.value = true; setTimeout(() => speak(currentWord.value.en, 'en-US'), 200); setTimeout(() => speak(currentWord.value.ru, 'ru-RU'), 1200) } }
+
+                const grade = (q) => {
+                    if (sessionType.value === 'selected') { next(); return; }
+                    const idx = allWords.value.findIndex(w => w.id === currentWord.value.id)
+                    if(idx !== -1) {
+                        const word = allWords.value[idx]
+                        if(q < 3) { word.interval = 0; word.nextReview = new Date().toISOString(); sessionQueue.value.push(JSON.parse(JSON.stringify(word))) } 
+                        else { word.interval = word.interval===0 ? 1 : (word.interval===1 ? 3 : Math.ceil(word.interval*2.5)); const d = new Date(); d.setDate(d.getDate() + word.interval); word.nextReview = d.toISOString() }
+                    }
+                    next()
+                }
+                
+                const startGame = () => {
+                    if(allWords.value.length < 6) { alert("至少需要6个单词"); return; }
+                    const pool = [...allWords.value].sort(() => 0.5 - Math.random()).slice(0, 6)
+                    let cards = []; pool.forEach(w => { cards.push({ id: w.id, text: w.en, lang: 'en' }); cards.push({ id: w.id, text: w.ru, lang: 'ru' }) })
+                    gameCards.value = cards.sort(() => 0.5 - Math.random()); selectedGameCardIndex.value = null; errorGameCardIndex.value = null; mode.value = 'game'
+                }
+                const handleGameCardClick = (card, index) => {
+                    if(card.matched || errorGameCardIndex.value !== null) return
+                    if(selectedGameCardIndex.value === index) { selectedGameCardIndex.value = null; return; }
+                    speak(card.text, card.lang === 'en' ? 'en-US' : 'ru-RU')
+                    if(selectedGameCardIndex.value === null) selectedGameCardIndex.value = index
+                    else {
+                        const firstIdx = selectedGameCardIndex.value
+                        if(gameCards.value[firstIdx].id === card.id) {
+                            gameCards.value[firstIdx].matched = true; gameCards.value[index].matched = true; selectedGameCardIndex.value = null
+                            if(gameCards.value.every(c => c.matched)) setTimeout(() => { alert("🎯 完成！"); goHome() }, 500)
+                        } else {
+                            errorGameCardIndex.value = index; 
+                            const wIdx = allWords.value.findIndex(w => w.id === card.id); if(wIdx!==-1 && allWords.value[wIdx].interval > 0) { allWords.value[wIdx].interval = 0; allWords.value[wIdx].nextReview = new Date().toISOString() }
+                            setTimeout(() => { errorGameCardIndex.value = null; selectedGameCardIndex.value = null }, 500)
+                        }
+                    }
+                }
+
+                const startSpelling = () => { if(allWords.value.length === 0) { alert("无数据"); return; } nextSpelling(); mode.value = 'spelling' }
+                const setSpellingMode = (m) => { spellingMode.value = m; nextSpelling() }
+                const nextSpelling = () => {
+                    const r = allWords.value[Math.floor(Math.random() * allWords.value.length)]
+                    spellingCurrent.value = r; spellingInput.value = ''; spellingResult.value = { checked: false, correct: false }
+                }
+                const checkSpelling = () => {
+                    const target = cleanText(spellingCurrent.value[spellingMode.value]).trim().toLowerCase().replace(/[.,?!]/g, '')
+                    const input = cleanText(spellingInput.value).trim().toLowerCase().replace(/[.,?!]/g, '')
+                    const isCorrect = target === input
+                    spellingResult.value = { checked: true, correct: isCorrect }
+                    if(isCorrect) speak("Excellent", 'en-US'); else speak("Try again", 'en-US')
+                }
+                const provideHint = () => {
+                    if(!spellingCurrent.value) return;
+                    const targetRaw = cleanText(spellingCurrent.value[spellingMode.value]).trim();
+                    const target = targetRaw.toLowerCase();
+                    let current = (spellingInput.value || "").toLowerCase();
+                    let diffIndex = 0;
+                    while (diffIndex < target.length) { if (diffIndex >= current.length || current[diffIndex] !== target[diffIndex]) break; diffIndex++; }
+                    if (diffIndex < targetRaw.length) { spellingInput.value = spellingInput.value.substring(0, diffIndex) + targetRaw[diffIndex]; }
+                }
+
+                const formatText = (text) => text ? text.replace(/\[(.*?)\]\((\d)\)/g, '<span class="hl-$2 font-bold">$1</span>') : "No Data"
+                
+                // 🟢 语音清洗：确保剥离所有干扰符号
+                const cleanText = (text) => {
+                    if (!text) return "";
+                    return String(text)
+                        .replace(/\[(.*?)\]\(\d+\)/g, '$1') // 移除高亮标记
+                        .normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // 移除所有重音符号
+                }
+                
+                const speak = (text, lang) => { 
+                    if (!text) return; 
+                    window.speechSynthesis.cancel(); 
+                    const u = new SpeechSynthesisUtterance(cleanText(text)); 
+                    u.lang = lang; 
+                    u.rate = lang === 'ru-RU' ? 0.8 : 0.9; 
+                    window.speechSynthesis.speak(u) 
+                }
+                
+                const processImport = () => {
+                    try {
+                        let clean = importJsonString.value.trim().replace(/,\s*]/g, "]").replace(/,\s*}/g, "}")
+                        const data = JSON.parse(clean); if (!Array.isArray(data)) throw new Error("非数组")
+                        let count = 0
+                        data.forEach(item => {
+                            if (!allWords.value.find(w => w.cn === item.cn)) {
+                                allWords.value.push({ ...item, id: Date.now()+Math.random(), interval: 0, nextReview: new Date().toISOString(), en_sentence: item.en_sentence||"", en_sentence_cn: item.en_sentence_cn||"", ru_sentence: item.ru_sentence||"", ru_sentence_cn: item.ru_sentence_cn||"" })
+                                count++
+                            }
+                        })
+                        alert(`✅ 导入 ${count} 条`); showImportModal.value = false; importJsonString.value = ''
+                    } catch (e) { alert("导入失败") }
+                }
+                const loadDemoData = () => { alert("请使用粘贴导入功能") } 
+
+                return {
+                    allWords, mode, showImportModal, importJsonString, searchTerm, counts, filteredList, sessionType,
+                    getPercent, currentSessionIndex, sessionQueue, currentWord, isFlipped,
+                    goHome, openVocabList, openDetail, deleteWord, startSession, startSelectedSession, flipCard, grade, speak,
+                    processImport, loadDemoData, formatText, cleanText, selectedWordIds, navDetail, getSessionTitle, next, prev,
+                    gameCards, selectedGameCardIndex, errorGameCardIndex, startGame, handleGameCardClick, selectBatch, clearData, toggleSelect,
+                    spellingCurrent, spellingInput, spellingMode, spellingResult, startSpelling, setSpellingMode, checkSpelling, nextSpelling, provideHint
+                }
+            } catch (error) {
+                alert("初始化错误: " + error.message);
+                console.error(error);
+            }
+        }
+    }).mount('#app')
+</script>
+</body>
+</html>
